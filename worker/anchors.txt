@@ -1,0 +1,66 @@
+cat|кот,кошка
+window|окно
+milk|молоко
+green|зелёный
+sleep|спать,сон
+bread|хлеб
+teacher|учитель
+cold|холодный,холод
+chair|стул
+drink|пить,напиток
+
+arrive|прибывать
+cheap|дешёвый
+kitchen|кухня
+weather|погода
+ticket|билет
+borrow|брать взаймы
+hungry|голодный
+market|рынок
+careful|осторожный
+invite|приглашать
+
+avoid|избегать
+journey|путешествие
+advice|совет
+instead|вместо этого
+allow|разрешать
+discover|обнаруживать,открывать
+purpose|цель,назначение
+although|хотя
+likely|вероятный
+support|поддерживать,поддержка
+
+evidence|доказательства,свидетельство
+maintain|поддерживать,сохранять
+despite|несмотря на
+demand|требовать,спрос
+reliable|надёжный
+lack|нехватка,недостаток
+assume|предполагать
+approach|подход,приближаться
+aware|осведомлённый
+obtain|получать,приобретать
+
+reluctant|неохотный,несклонный
+convey|передавать,выражать
+widespread|широко распространённый
+substantial|существенный,значительный
+inevitable|неизбежный
+enhance|усиливать,улучшать
+subtle|тонкий,едва заметный
+allocate|распределять,выделять
+constraint|ограничение
+undermine|подрывать
+
+ambiguous|двусмысленный
+arbitrary|произвольный
+scrutiny|пристальное изучение
+plausible|правдоподобный
+coherent|связный,последовательный
+negligible|пренебрежимо малый
+compelling|убедительный,захватывающий
+inherent|присущий,неотъемлемый
+discrepancy|расхождение,несоответствие
+elusive|неуловимый
+

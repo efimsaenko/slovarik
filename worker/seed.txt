@@ -1,0 +1,50 @@
+time|время|We have time.|У нас есть время.
+day|день|Have a good day.|Хорошего дня.
+home|домой|Let's go home.|Пойдём домой.
+work|работать|I work in Leeds.|Я работаю в Лидсе.
+make|делать|Can you make tea?|Можешь приготовить чай?
+take|брать|Take an umbrella.|Возьми зонт.
+give|давать|Give me a minute.|Дай мне минуту.
+see|видеть|I can see the sea.|Я вижу море.
+know|знать|I know the answer.|Я знаю ответ.
+think|думать|Think about it.|Подумай об этом.
+find|находить|I can't find my keys.|Я не могу найти ключи.
+want|хотеть|I want some water.|Я хочу воды.
+need|нуждаться в чём-либо|We need help.|Нам нужна помощь.
+look|смотреть|Look at the sky.|Посмотри на небо.
+come|приходить|Come here, please.|Подойди сюда, пожалуйста.
+leave|уходить|We leave at eight.|Мы уходим в восемь.
+feel|чувствовать|I feel better.|Я чувствую себя лучше.
+ask|спрашивать|Ask the teacher.|Спроси учителя.
+help|помогать|Can I help you?|Могу я вам помочь?
+call|звонить|Call me tonight.|Позвони мне сегодня вечером.
+keep|хранить|Keep the receipt.|Сохрани чек.
+start|начинаться|Classes start at nine.|Занятия начинаются в девять.
+finish|заканчивать|I finish work at five.|Я заканчиваю работу в пять.
+wait|ждать|Wait for me.|Подожди меня.
+read|читать|I read every day.|Я читаю каждый день.
+write|писать|Write your name here.|Напиши здесь своё имя.
+learn|учить|We learn English together.|Мы вместе учим английский.
+speak|говорить|Do you speak English?|Вы говорите по-английски?
+listen|слушать|Listen to the rain.|Послушай дождь.
+hear|слышать|Can you hear me?|Ты меня слышишь?
+remember|помнить|I remember this street.|Я помню эту улицу.
+forget|забывать|Don't forget your coat.|Не забудь пальто.
+choose|выбирать|Choose a seat.|Выбери место.
+bring|приносить|Bring a towel.|Принеси полотенце.
+buy|покупать|Let's buy some bread.|Давай купим хлеб.
+pay|платить|Can I pay by card?|Можно заплатить картой?
+travel|путешествовать|They travel by train.|Они путешествуют на поезде.
+walk|идти пешком|I walk to work.|Я хожу на работу пешком.
+run|бегать|We run in the park.|Мы бегаем в парке.
+meet|встречаться|Let's meet at noon.|Давай встретимся в полдень.
+open|открывать|Open the window.|Открой окно.
+close|закрывать|Close the door.|Закрой дверь.
+change|менять|Can we change the date?|Можно изменить дату?
+try|пробовать|Try this soup.|Попробуй этот суп.
+use|использовать|Use a pencil.|Воспользуйся карандашом.
+understand|понимать|I understand the question.|Я понимаю вопрос.
+explain|объяснять|Please explain the rule.|Объясните правило, пожалуйста.
+improve|улучшать|I want to improve my English.|Я хочу улучшить свой английский.
+reach|дотягиваться|Can you reach the shelf?|Ты можешь дотянуться до полки?
+achieve|достигать|We can achieve this goal.|Мы можем достичь этой цели.

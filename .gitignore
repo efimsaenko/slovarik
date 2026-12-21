@@ -1,0 +1,16 @@
+dist/
+node_modules/
+outputs/
+site.tar.gz
+.env*
+*.sqlite*
+private/
+worker/deck.txt
+.openai/
+.wrangler/
+.dev.vars*
+*.pem
+*.key
+*.log
+*.db
+*.db-*

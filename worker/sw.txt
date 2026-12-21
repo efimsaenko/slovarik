@@ -1,0 +1,2 @@
+self.addEventListener('push',event=>event.waitUntil(self.registration.showNotification('????????',{body:'???? ????????? ?????',tag:'daily',icon:'/icon.png'})))
+self.addEventListener('notificationclick',event=>{event.notification.close();event.waitUntil(clients.openWindow('/'))})
