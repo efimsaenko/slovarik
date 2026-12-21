@@ -44,7 +44,7 @@ export function gradeCard(p,input,now){
  p.events=p.events.filter(e=>day(new Date(e.at))===today)
  p.undo={id,old,wasComplete:p.days[today]?.complete||false}
  p.mem[id]={...review(old,input.grade,now),lastGrade:input.grade}
- p.events.push({id,at:now,first:!old,grade:input.grade,seconds:Math.max(0,Math.min(60,Math.floor(+input.seconds||0)))})
+ p.events.push({id,at:now,first:!old,grade:input.grade,seconds:Math.max(0,Math.min(60,Math.round((+input.seconds||0)*1000)/1000))})
 }
 export function undoAnswer(p,now){
  const key=day(now)
@@ -59,7 +59,7 @@ export function extra(p,input,now){
  const daily=p.days[day(now)]??={}
  daily.practice=(daily.practice||0)+1
  daily.practiceCorrect=(daily.practiceCorrect||0)+Number(input.grade!=='again')
- daily.practiceSeconds=(daily.practiceSeconds||0)+Math.max(0,Math.min(60,Math.floor(+input.seconds||0)))
+ daily.practiceSeconds=(daily.practiceSeconds||0)+Math.max(0,Math.min(60,Math.round((+input.seconds||0)*1000)/1000))
 }
 const fields=['due','stability','difficulty','scheduled_days','reps','lapses','learning_steps','state','last_review','lastGrade']
 export function serialize(p){
