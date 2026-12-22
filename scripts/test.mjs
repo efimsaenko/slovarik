@@ -101,44 +101,68 @@ assert.equal(total.quiz,100)
 assert.equal(total.seconds,23)
 assert.equal(total.xp,experience([{learned:10,practice:1}]))
 console.log('PASS quiz, summary and mastery')
-import {dailyPlan,likely} from '../worker/daily.js'
-import {gradeCard,updateToday,restore,serialize} from '../worker/progress.js'
+import {dailyPlan} from '../worker/daily.js'
+import {gradeCard,updateToday,restore,serialize,stage,undoAnswer} from '../worker/progress.js'
 import {expressions} from '../worker/expressions.js'
 const sorted=[...words].sort((a,b)=>a.rank-b.rank)
 const fakeNow=new Date('2026-12-22T13:00:00Z')
-const student={mem:{},events:[],days:{},goal:10,result:{known:[],miss:[],start:1000,falseHits:0}}
-assert.ok(likely(student,sorted[0]))
-assert.equal(dailyPlan(student,sorted,fakeNow).fresh.filter(id=>words[id-1].rank<=1000).length,1)
-let testPlan=dailyPlan(student,sorted,fakeNow)
-for(let i=0;i<32&&!testPlan.done;i++){
- const id=testPlan.next
+const student={mem:{},events:[],days:{},goal:10,result:{known:[],miss:[],start:1000,size:4700,falseHits:0}}
+let plan=dailyPlan(student,sorted,fakeNow)
+for(let i=0;i<35;i++){
+ const id=plan.next
  gradeCard(student,{id,grade:'again',kind:student.mem[id]?'check':'add'},fakeNow)
- testPlan=updateToday(student,sorted,fakeNow).plan
+ plan=updateToday(student,sorted,fakeNow).plan
 }
-assert.equal(testPlan.done,true)
-assert.equal(testPlan.added,10)
-assert.equal(testPlan.checked,10)
-assert.equal(testPlan.retained,0)
-assert.equal(testPlan.hold.length,10)
-assert.ok(testPlan.ids.every(id=>student.events.filter(e=>e.id===id).length<=3))
+assert.equal(plan.done,false)
+assert.equal(plan.earned,0)
+assert.ok(plan.hold.length>0)
+assert.ok(plan.ids.every(id=>student.events.filter(e=>e.id===id).length<=3))
 const after=restore(serialize(student)),nextDay=new Date('2026-12-22T21:01:00Z')
-for(let i=0;i<10;i++){
- const id=dailyPlan(after,sorted,nextDay).next
- assert.ok(student.mem[id])
- gradeCard(after,{id,kind:'check',grade:'good'},nextDay)
-}
-assert.equal(dailyPlan(after,sorted,nextDay).retainedYesterday,10)
 let u=await api('dailyTest','state')
-for(let i=0;i<20;i++)u=await api('dailyTest','daily',{id:u.plan.next,kind:'know',version:u.version})
-assert.equal(u.plan.done,true)
-assert.equal(u.plan.added,0)
+for(let i=0;i<25;i++)u=await api('dailyTest','daily',{id:u.plan.next,kind:'know',version:u.version})
+assert.equal(u.plan.done,false)
+assert.equal(u.plan.earned,0)
 assert.equal(u.learned,0)
-assert.equal(u.plan.seen,20)
+assert.equal(u.plan.seen,25)
 u=await api('dailyTest','undo',{version:u.version})
-assert.equal(u.plan.seen,19)
+assert.equal(u.plan.seen,24)
 const favorite=u.plan.next
 for(const flag of ['star','hard'])u=await api('dailyTest','flag',{id:favorite,flag,on:true,version:u.version})
 assert.deepEqual((await api('dailyTest','state')).flags[favorite],{star:true,hard:true})
 assert.equal((await api('b','state')).flags,undefined)
 assert.ok(expressions.every(row=>row[5].includes('#')&&row[2].toLowerCase().includes(row[0].toLowerCase())))
-console.log('PASS daily caps, recall, next day, known, undo, flags, expressions')
+const learner={goal:10,mem:{},events:[],days:{}}
+let state=updateToday(learner,sorted,fakeNow)
+for(let i=0;i<20;i++){
+ const id=state.plan.next
+ const check=!!learner.mem[id]
+ gradeCard(learner,{id,kind:check?'check':'add',grade:check?'good':'again'},fakeNow)
+ const previous=state.plan.earned
+ state=updateToday(learner,sorted,fakeNow)
+ assert.equal(state.plan.earned,previous+Number(check))
+}
+assert.equal(state.plan.earned,10)
+assert.ok(state.plan.done&&state.complete)
+assert.ok(Object.values(learner.mem).every(m=>stage(m)==='learning'))
+const tomorrow=restore(serialize(learner))
+for(let i=0;i<10;i++){
+ const id=dailyPlan(tomorrow,sorted,nextDay).next
+ assert.ok(tomorrow.mem[id])
+ gradeCard(tomorrow,{id,kind:'check',grade:'good'},nextDay)
+}
+assert.equal(dailyPlan(tomorrow,sorted,nextDay).retainedYesterday,10)
+assert.equal(dailyPlan(tomorrow,sorted,nextDay).earned,0)
+assert.ok(Object.values(tomorrow.mem).every(m=>stage(m)==='known'))
+undoAnswer(learner,fakeNow)
+assert.equal(updateToday(learner,sorted,fakeNow).plan.earned,9)
+const study=await api('freq','study',{id:sorted[1000].id,kind:'pass',from:1001,to:2000,version:0})
+assert.equal(study.courses['1001-2000'],1002)
+assert.ok(study.mem[sorted[1000].id].paused)
+assert.ok(!study.plan.waiting.includes(sorted[1000].id))
+assert.equal(study.plan.earned,0)
+const assessment=await api('testV2','assessment',{method:2,seed:42,answers:Array(63).fill(0),version:0})
+assert.equal(assessment.result.size,0)
+assert.equal(assessment.result.miss.length,60)
+assert.equal(Object.keys(assessment.mem).length,0)
+console.log('PASS daily, deferred, frequency cursor, testing, confirmation and undo')
+

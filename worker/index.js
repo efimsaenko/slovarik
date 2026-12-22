@@ -21,7 +21,7 @@ import pack19 from './materials/19.json'
 const packs=[pack0,pack1,pack2,pack3,pack4,pack5,pack6,pack7,pack8,pack9,pack10,pack11,pack12,pack13,pack14,pack15,pack16,pack17,pack18,pack19]
 import {palettes} from './palettes.js'
 import {generateRegistrationOptions,generateAuthenticationOptions,verifyRegistrationResponse,verifyAuthenticationResponse} from '@simplewebauthn/server'
-import {status,updateToday,gradeCard,extra,undoAnswer,restore,serialize} from './progress.js'
+import {applyStudy,status,updateToday,gradeCard,extra,undoAnswer,restore,serialize} from './progress.js'
 import {day} from './study.js'
 import contents from './deck.txt'
 import credits from './credits.txt'
@@ -101,11 +101,12 @@ async function api(req,url,db){
   if(input.version!==version)return fail(409)
   if(path==='assessment'){
    if(!Number.isInteger(input.seed)||!Array.isArray(input.answers)||input.answers.length>63)return fail()
-   const steps=testPlan(deck,input.seed,input.answers)
+   const method=input.method===2?2:1
+   const steps=testPlan(deck,input.seed,input.answers,method)
    if(input.answers.some((a,i)=>!(steps[i].options?[0,...steps[i].options]:[0,1,2]).includes(a)))return fail()
-   p.quiz={seed:input.seed,answers:input.answers}
+   p.quiz={method,seed:input.seed,answers:input.answers}
    if(input.answers.length===steps.length){
-    p.result={...score(deck,steps,input.answers),at:now,method:1}
+    p.result={...score(deck,steps,input.answers),at:now,method}
     p.history=[...(p.history||[]),{...p.quiz,...p.result}].slice(-20)
    }
   }else if(path==='flag'&&Number.isInteger(input.id)&&deck[input.id-1]&&['star','hard'].includes(input.flag)&&typeof input.on==='boolean'){
@@ -114,12 +115,14 @@ async function api(req,url,db){
    if(input.on)flags[input.flag]=true
    else delete flags[input.flag]
    if(!Object.keys(flags).length)delete p.flags[input.id]
+  }else if(path==='study'&&deck[input.id-1]){
+   if(!applyStudy(p,input,ordered,now))return fail(409)
   }else if(path==='daily'&&Number.isInteger(input.id)&&deck[input.id-1]){
    const plan=status(p,ordered,now).plan
    if(input.id!==plan.next)return fail(409)
    const ready=p.mem[input.id]
-   if(ready?input.kind!=='check'||!['good','again'].includes(input.grade):!['add','know','pass'].includes(input.kind))return fail()
-   if(!ready)input.grade=input.kind==='know'?'easy':'again'
+   if(ready?input.kind!=='pass'&&(input.kind!=='check'||!['good','again'].includes(input.grade)):!['add','know','pass'].includes(input.kind))return fail()
+   if(!ready||input.kind==='pass')input.grade=input.kind==='know'?'easy':'again'
    gradeCard(p,input,now)
   }else if(path==='grade'&&Number.isInteger(input.id)&&deck[input.id-1]&&['again','good','easy'].includes(input.grade)){
    const memory=p.mem[input.id]
@@ -142,7 +145,7 @@ async function api(req,url,db){
   if(!saved.meta.changes)return fail(409)
   if(input.compact&&path!=='undo')return json({version:version+1,today,next:latest?.next,memory:path==='grade'||path==='daily'?p.mem[input.id]:undefined})
  }
- return json({...(latest??status(p,ordered,now)),flags:p.flags,history:(p.history||[]).map(({level,size,at})=>({level,size,at})),events:p.events,quiz:p.quiz,result:p.result,accent:p.accent,name:p.name,goal:p.goal,days:p.days,today,version:version+(path==='state'?0:1),mem:p.mem,keys:row.keyCount,undo:!!p.undo&&day(new Date(p.events.at(-1).at))===today})
+ return json({...(latest??status(p,ordered,now)),courses:p.courses,lastCourse:p.lastCourse,flags:p.flags,history:(p.history||[]).map(({level,size,at})=>({level,size,at})),events:p.events,quiz:p.quiz,result:p.result,accent:p.accent,name:p.name,goal:p.goal,days:p.days,today,version:version+(path==='state'?0:1),mem:p.mem,keys:row.keyCount,undo:!!p.undo&&day(new Date(p.events.at(-1).at))===today})
 }
 export default {async fetch(req,env){
  const url=new URL(req.url)

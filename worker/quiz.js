@@ -1,7 +1,7 @@
 import anchors from './anchors.txt'
 const groups=anchors.trim().split(/\r?\n\s*\r?\n/).map(g=>g.split(/\r?\n/).map(row=>row.split('|')[0]))
 const labels=['A1','A2','B1','B2','C1','C2']
-export function testPlan(deck,seed,answers=[]){
+export function testPlan(deck,seed,answers=[],method=1){
  let v=seed
  const random=n=>{v=(Math.imul(v,1664525)+1013904223)>>>0;return Math.floor(v/4294967296*n)}
  function pick(arr,n){
@@ -26,7 +26,7 @@ export function testPlan(deck,seed,answers=[]){
  // Keep the 5-item sample per level, adapting the next translation prompt to the last answer.
  const pools=groups.map((_,b)=>steps.filter(q=>q.band===b))
  let target=2
- return steps.map((step,i)=>{
+ const plan=steps.map((step,i)=>{
   if(!step.options)return step
   const band=pools.map((p,b)=>p.length?b:-1).filter(b=>b>=0)
    .sort((a,b)=>Math.abs(a-target)-Math.abs(b-target))[0]
@@ -34,22 +34,40 @@ export function testPlan(deck,seed,answers=[]){
   target=band+(answers[i]===chosen.id?1:-1)
   return chosen
  })
+ if(method!==2)return plan
+ // Generate the additional distractors after sampling so past answers never move a question.
+ return plan.map(q=>{
+  if(q.options)return q
+  const valid=q.id?[deck[q.id-1]]:[]
+  const terms=new Set(valid.flatMap(c=>c.translation.toLowerCase().split(/[,;] */)))
+  for(let tries=0;valid.length<4&&tries<500;tries++){
+   const c=deck[random(deck.length)]
+   const meanings=c.translation.toLowerCase().split(/[,;] */)
+   if(meanings.some(t=>terms.has(t)))continue
+   meanings.forEach(t=>terms.add(t));valid.push(c)
+  }
+  return {...q,options:pick(valid,valid.length).map(c=>c.id)}
+ })
 }
 export function score(deck,steps,answers){
  const marks=Array(6).fill(0),layers=Array(10).fill(0),miss=[],known=[]
  let falseHits=0
  for(const [i,q] of steps.entries()){
   const a=answers[i]
-  if(q.fake){if(a===1)falseHits++;continue}
+  if(q.fake){if(q.options?a!==0:a===1)falseHits++;continue}
   const ok=q.options?a===q.id:a===1
-  if(q.options)marks[q.band]+=Number(ok)
+  if(q.band!=null)marks[q.band]+=Number(ok)
   else layers[q.layer]+=Number(ok)
   ;(ok?known:miss).push(q.id)
  }
  let mastered=-1
  while(mastered<5&&marks[mastered+1]>=4)mastered++
  const level=mastered<0?'До A1':labels[mastered]
- const size=Math.round(layers.reduce((a,b)=>a+b,0)/30*(1-falseHits/3)*100)*100
+ const objective=steps.some(q=>q.fake&&q.options)
+ const correct=layers.reduce((a,b)=>a+b,0)
+ const wrong=steps.filter((q,i)=>q.layer!=null&&answers[i]!==0&&answers[i]!==q.id).length
+ const estimate=objective?Math.max(0,correct-wrong/3):correct*(1-falseHits/3)
+ const size=Math.round(estimate/30*100)*100
  const start=Math.max(0,layers.findIndex(x=>x<3))
  return {level,size,marks,layers,miss,known,falseHits,start:layers.every(x=>x===3)?9000:start*1000}
 }
