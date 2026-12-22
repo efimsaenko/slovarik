@@ -101,3 +101,44 @@ assert.equal(total.quiz,100)
 assert.equal(total.seconds,23)
 assert.equal(total.xp,experience([{learned:10,practice:1}]))
 console.log('PASS quiz, summary and mastery')
+import {dailyPlan,likely} from '../worker/daily.js'
+import {gradeCard,updateToday,restore,serialize} from '../worker/progress.js'
+import {expressions} from '../worker/expressions.js'
+const sorted=[...words].sort((a,b)=>a.rank-b.rank)
+const fakeNow=new Date('2026-12-22T13:00:00Z')
+const student={mem:{},events:[],days:{},goal:10,result:{known:[],miss:[],start:1000,falseHits:0}}
+assert.ok(likely(student,sorted[0]))
+assert.equal(dailyPlan(student,sorted,fakeNow).fresh.filter(id=>words[id-1].rank<=1000).length,1)
+let testPlan=dailyPlan(student,sorted,fakeNow)
+for(let i=0;i<32&&!testPlan.done;i++){
+ const id=testPlan.next
+ gradeCard(student,{id,grade:'again',kind:student.mem[id]?'check':'add'},fakeNow)
+ testPlan=updateToday(student,sorted,fakeNow).plan
+}
+assert.equal(testPlan.done,true)
+assert.equal(testPlan.added,10)
+assert.equal(testPlan.checked,10)
+assert.equal(testPlan.retained,0)
+assert.equal(testPlan.hold.length,10)
+assert.ok(testPlan.ids.every(id=>student.events.filter(e=>e.id===id).length<=3))
+const after=restore(serialize(student)),nextDay=new Date('2026-12-22T21:01:00Z')
+for(let i=0;i<10;i++){
+ const id=dailyPlan(after,sorted,nextDay).next
+ assert.ok(student.mem[id])
+ gradeCard(after,{id,kind:'check',grade:'good'},nextDay)
+}
+assert.equal(dailyPlan(after,sorted,nextDay).retainedYesterday,10)
+let u=await api('dailyTest','state')
+for(let i=0;i<20;i++)u=await api('dailyTest','daily',{id:u.plan.next,kind:'know',version:u.version})
+assert.equal(u.plan.done,true)
+assert.equal(u.plan.added,0)
+assert.equal(u.learned,0)
+assert.equal(u.plan.seen,20)
+u=await api('dailyTest','undo',{version:u.version})
+assert.equal(u.plan.seen,19)
+const favorite=u.plan.next
+for(const flag of ['star','hard'])u=await api('dailyTest','flag',{id:favorite,flag,on:true,version:u.version})
+assert.deepEqual((await api('dailyTest','state')).flags[favorite],{star:true,hard:true})
+assert.equal((await api('b','state')).flags,undefined)
+assert.ok(expressions.every(row=>row[5].includes('#')&&row[2].toLowerCase().includes(row[0].toLowerCase())))
+console.log('PASS daily caps, recall, next day, known, undo, flags, expressions')

@@ -1,4 +1,4 @@
-const paths={book:'M12 6Q7 3 2 5V20Q7 18 12 21Q17 18 22 20V5Q17 3 12 6V21',home:'M3 10L12 3L21 10V21H15V14H9V21H3Z',chart:'M4 20V13M11 20V4M18 20V9',gear:'M3 6H8M12 6H21M3 18H14M18 18H21M8 3H12V9H8ZM14 15H18V21H14Z',moon:'M20 15A9 9 0 0 1 9 3A9 9 0 1 0 20 15Z',sound:'M3 9H7L12 5V19L7 15H3ZM16 8Q20 12 16 16M19 5Q25 12 19 19',cards:'M4 6L17 3L18 6M6 9H21V21H6Z',arrow:'M3 12H21M14 5L21 12L14 19',sun:'M12 2V4M12 20V22M2 12H4M20 12H22M5 5L6 6M18 18L19 19M5 19L6 18M18 6L19 5M17 12A5 5 0 1 1 7 12A5 5 0 1 1 17 12'}
+const paths={person:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0',book:'M12 6Q7 3 2 5V20Q7 18 12 21Q17 18 22 20V5Q17 3 12 6V21',home:'M3 10L12 3L21 10V21H15V14H9V21H3Z',chart:'M4 20V13M11 20V4M18 20V9',gear:'M3 6H8M12 6H21M3 18H14M18 18H21M8 3H12V9H8ZM14 15H18V21H14Z',moon:'M20 15A9 9 0 0 1 9 3A9 9 0 1 0 20 15Z',sound:'M3 9H7L12 5V19L7 15H3ZM16 8Q20 12 16 16M19 5Q25 12 19 19',cards:'M4 6L17 3L18 6M6 9H21V21H6Z',arrow:'M3 12H21M14 5L21 12L14 19',sun:'M12 2V4M12 20V22M2 12H4M20 12H22M5 5L6 6M18 18L19 19M5 19L6 18M18 6L19 5M17 12A5 5 0 1 1 7 12A5 5 0 1 1 17 12'}
 const icon=k=>'<svg aria-hidden="true" focusable="false" style="user-select:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[k]+'"/></svg>'
 const btn=(s,f,c='wide',a='')=>'<button class="'+c+'" onclick="'+f+'" '+a+'>'+s+'</button>',go=(s,k,c)=>btn(s,"location.hash='"+k+"'",c),bar=n=>'<div class="bar"><div style="width:'+n+'%"></div></div>',col=(a,b)=>'<div class="cols"><div>'+a+'</div><div>'+b+'</div></div>'
 const pixel='<div class="pixel">'+[...'0000011000011100011100011101101101111110011011000'].map(x=>'<i style="background:'+(+x?'var(--a)':'transparent')+'"></i>').join('')+'</div>'
@@ -39,7 +39,7 @@ function guestProfile(){
 }
 function persistGuest(){
  const {guest,name,goal,mem,days,events,accent,quiz,result,undo,undoCopy}=s
- try{localStorage.setItem(guestKey,serialize({guest,name,goal,mem,days,events,accent,quiz,result,undo,undoCopy,version:0}))}
+ try{localStorage.setItem(guestKey,serialize({guest,name,goal,mem,days,events,accent,quiz,result,undo,undoCopy,flags:s.flags,history:s.history,version:0}))}
  catch{notice='Устройству не удалось сохранить прогресс. Проверь свободное место.'}
 }
 const todayEvents=()=>s.events.filter(e=>day(new Date(e.at))===s.today)
@@ -67,7 +67,14 @@ function openDrill(ids,title){
 }
 function initMode(k){
  modeIndex=0;feedback='';successMessage=''
- if(k==='errors')drill=errors()
+ if(k==='learn'){
+  const preferred=[...s.plan.waiting,...s.plan.fresh,...s.plan.ids,...Object.keys(s.mem).map(Number)]
+  const offset=Number(sessionStorage.freeOffset||0)%cards.length
+  const rest=byRank.filter(c=>c.rank>(s.result?.start||0))
+  drill=[...new Set([...preferred,...rest.map(c=>c.id),...byRank.map(c=>c.id)])]
+  modeIndex=offset
+ }
+ else if(k==='errors')drill=errors()
  else if(k==='round')drill=[...new Set(todayEvents().map(e=>e.id))]
  else if(k==='drill'){if(!drill.length)drill=byRank.map(c=>c.id)}
  else if(['reverse','gap','spell'].includes(k)){
@@ -76,28 +83,130 @@ function initMode(k){
   drill=[...first,...byRank.filter(c=>!seen.has(c.id)).map(c=>c.id)]
  }
 }
+import {likely} from './daily.js'
+import {expressions} from './expressions.js'
+const bands=['A1','A2','B1','B2','C1','C2']
+const originalBands='B1 A2 B1 A2 A2 A2 A2 B1 A2 A2 A2 B1 B1 B2 B2 B1 B1 B1 B1 B1'.split(' ')
+const phrases=[...topics.phrases[1].map((row,i)=>[...row,originalBands[i]]),...expressions]
+let phraseLevel='',response=null
+function topicList(k){
+ if(k!=='phrases')return topics[k][1]
+ const level=phraseLevel||s.result?.level||'A2'
+ const idx=Math.max(0,bands.indexOf(level))
+ const result=phrases.filter(r=>r[4]===bands[Math.min(idx,4)])
+ return level==='all'?phrases:result
+}
+function bandChoice(){
+ const level=phraseLevel||s.result?.level||'A2'
+ return '<label class="row"><small>Сложность выражений</small><select aria-label="Сложность выражений" onchange="pickBand(this.value)">'+['A1','A2','B1','B2','C1','all'].map(b=>'<option value="'+b+'" '+(b===(level==='До A1'?'A1':level==='C2'?'C1':level)?'selected':'')+'>'+(b==='all'?'Все':b==='C1'?'C1+':b)+'</option>').join('')+'</select></label>'
+}
+function language(){
+ const r=s.result
+ return '<div class="langLine">'+(r?go('<b>Лексика · '+esc(r.level)+'</b> · около '+fmt(r.size)+' слов →','result','wide selected'):assessmentLink())+'</div>'
+}
+function profile(){
+ const history=(s.history||[]).slice().reverse()
+ const days=Object.entries(s.days).filter(([,v])=>v.complete).map(([k])=>k).sort()
+ let prev=0,best=0,chain=0
+ for(const date of days){
+  const at=Date.parse(date)
+  chain=at-prev===86400000?chain+1:1
+  best=Math.max(best,chain);prev=at
+ }
+ const achievements='<section><h2>Достижения</h2><p>Лучшая серия · '+best+' дн.<br>Выполнено планов · '+days.length+'<br>Рекорд за день · '+Math.max(0,...Object.values(s.days).map(d=>d.retained||0))+' новых слов по памяти</p></section>'
+ return '<h1>Личный кабинет</h1>'+guestNote()+language()+(s.result?go('Пройти тест заново','retest'):'')+(s.result&&s.quiz?.answers.length<63?assessmentLink():'')+
+ (history.length?'<details><summary>История тестов</summary>'+history.map(r=>'<p>'+new Date(r.at).toLocaleDateString('ru')+' · '+esc(r.level)+' · '+fmt(r.size)+' слов</p>').join('')+'</details>':'')+levelPanel()+achievements+streak()+settings()
+}
+function flagButtons(c){
+ const f=s.flags?.[c.id]||{}
+ return '<div class="row marks">'+['star','hard'].map((key,i)=>btn(i?(f.hard?'✓ Сложное':'Сложное'):(f.star?'★ В избранном':'☆ В избранное'),"markWord("+c.id+",'"+key+"')",f[key]?'selected':'plain','aria-pressed="'+!!f[key]+'"')).join('')+'</div>'
+}
+function markWord(id,flag){
+ if(failed||busy)return
+ s.flags??={}
+ const f=s.flags[id]??={}
+ f[flag]=!f[flag]
+ enqueue('flag',{id,flag,on:f[flag]})
+ const el=main.querySelector('.marks')
+ if(el)el.outerHTML=flagButtons(cards[id-1])
+}
+function wordStatus(c){
+ const m=s.mem[c.id]
+ return m?.familiar?'familiar':m?stage(m):likely(s,c)?'likely':'new'
+}
+function myWords(){
+ return '<section><div class="row"><h2>Мои слова</h2>'+btn('Все →','openGroup(-1)','plain green')+'</div><div class="grid">'+['known','learning','star','difficult','today','likely'].map(k=>btn(states[k],"selectWords('"+k+"')",'')).join('')+'</div></section>'
+}
+function selectWords(k){filterStage=k;layer=-1;limit=60;queryText='';location.hash='words'}
+function planText(){
+ const d=s.plan
+ return '<div class="row"><b>Добавлено в изучение</b><b>'+d.added+' / '+d.goal+'</b></div>'+bar(Math.min(100,d.added/Math.max(1,d.goal)*100))+
+ '<p>Просмотрено новых · '+d.seen+' из '+d.limit+'<br>Осталось повторить · '+d.waiting.length+'</p>'+
+ '<small>Вспомнил без подсказки · '+d.retained+' из '+d.checked+' проверенных новых слов</small>'+
+ (d.checkedYesterday?'<p>Из вчерашних с первой попытки · '+d.retainedYesterday+' из '+d.checkedYesterday+'</p>':'')+
+ (d.hold.length?'<p>Отложено до завтра · '+d.hold.length+'</p>':'')
+}
 function home(){
- if(!s)return sign
- const d=s.days[s.today]||{},more=Math.max(0,s.learned-s.goal)
- const date=new Date().toLocaleDateString('ru',{weekday:'long',day:'numeric',month:'long',timeZone:'Europe/Moscow'})
- const message=s.complete?'Цель выполнена ✓':s.learned>=s.goal&&s.remaining?'Новые слова пройдены':'План на сегодня'
- const todo=s.dueNow?'Можно повторить сейчас · '+s.dueNow:s.waitUntil?'Ближайший повтор через '+time(s.waitUntil):'Сейчас повторять нечего'
- const mainAction=go((s.complete?'Учить дальше':s.learned||s.repeats?'Продолжить':'Начать тренировку')+' '+icon('arrow'),'learn','wide cta')
- const before=assessmentLink()
- const summary='<section class="hero daily">'+pixel+'<h2>'+message+'</h2><div class="big">'+fmt(s.learned)+' <small>из '+s.goal+'</small></div>Новых слов'+(more?' · <b>+'+more+' сверх цели</b>':'')+bar(s.goal?Math.min(100,s.learned/s.goal*100):100)+'<div class="row"><b>Повторено · '+s.repeats+'</b><small>'+duration(d.seconds)+'</small></div><p class="muted">'+todo+'</p>'+mainAction+'<div class="center caption">Без ограничений · остановись в любой момент</div></section>'
- const focus='<section><div class="row"><h2>Закрепить</h2><small>Без переноса повторов</small></div>'+go('Мои ошибки · '+errors().length,'errors','wide selected')+go('Ещё круг за сегодня · '+new Set(todayEvents().map(x=>x.id)).size,'round','wide')+'</section>'
- const library='<h2>Выбери тренировку</h2><div class="grid">'+Object.entries(modes).filter(([k])=>!['errors','round'].includes(k)).map(([k,v])=>go(v,k,'')).join('')+'</div>'
- return guestNote()+'<small>'+date+'</small><h1>Привет'+(s.name?', '+esc(s.name):'')+'!</h1>'+col(summary+levelPanel()+streak(),before+focus+library)
+ const d=s.plan
+ const list=[...new Set([...d.ids,...d.waiting,...d.fresh.slice(0,Math.max(0,d.goal-d.added))])]
+ const rows=list.map(id=>{
+ const c=cards[id-1],m=s.mem[id]
+ const label=d.hold.includes(id)?'На завтра':d.waiting.includes(id)?'Повторить':!d.ids.includes(id)?'Впереди':m?.familiar?'Уже знаю':m?.lastGrade==='again'?'Учу':'Вспомнил'
+ return btn('<span>'+esc(c.word)+'</span><small>'+label+'</small>','practice('+(id-1)+')','row wide')
+ }).join('')
+ const plan='<section class="hero daily"><h2>'+(d.done?'На сегодня всё':'План на сегодня')+'</h2>'+planText()+(d.done?go('Свободная тренировка','learn','wide cta'):go(d.ids.length?'Продолжить план':'Начать занятие','daily','wide cta'))+'<details><summary>Как устроен план</summary>До '+d.limit+' знакомств, пока не добавишь '+d.goal+' слов. Знакомые пропускаем. Не больше трёх показов каждого слова в плане. Введи слово по памяти сегодня и повтори завтра. Ответы в свободной тренировке считаются отдельно.</details></section>'
+ return guestNote()+'<h1>Сегодня</h1>'+language()+col(plan+streak(),'<section><h2>Слова на сегодня</h2>'+rows+'</section>'+myWords())
 }
 function sessionHeader(k){
- const full=s.complete||s.learned>=s.goal
- return modeSelect(k)+(offer&&!shown?offerGame():'')+(k!=='learn'?'<small>Дополнительная практика · расписание не меняется</small>':'')+'<div class="row"><small>'+(full?'Новых сегодня · '+s.learned:'Новые · '+s.learned+' из '+s.goal)+'</small><small>Повторено · '+s.repeats+'</small></div>'+bar(s.goal?Math.min(100,s.learned/s.goal*100):100)+(successMessage?'<div class="goalWon" role="status">'+esc(successMessage)+'</div>':'')+(feedback?'<div class="lastAnswer">'+esc(feedback)+'</div>':'')
+ return modeSelect(k)+'<div class="row"><small>Свободная практика · без лимита</small><small>Ответов · '+sessionCards+'</small></div>'+(feedback?'<div class="lastAnswer">'+esc(feedback)+'</div>':'')
 }
+function dailyCard(){
+ const d=s.plan,id=d.next
+ if(!id)return '<section class="hero"><h1>План выполнен</h1>'+planText()+go('На главную','home','wide cta')+go('Тренироваться дальше','learn')+undo()+'</section>'
+ const c=cards[id-1],check=!!s.mem[id]
+ if(!started)started=Date.now()
+ const head='<div class="row"><b>Сегодня · '+d.added+' из '+d.goal+'</b>'+go('К плану','home','plain green')+'</div>'+bar(Math.min(100,d.added/Math.max(1,d.goal)*100))+
+ (feedback?'<div class="lastAnswer" role="status">'+esc(feedback)+'</div>':'')
+ const front='<div class="word">'+esc(c.word)+'</div>'+btn(icon('sound'),'speak('+id+')','selected','aria-label="Произнести"')
+ const more='<div id="detail" data-card="'+id+'">'+detail(c,'daily')+'</div>'
+ let body,actions=''
+ if(check&&(!shown||response?.id!==id)){
+  body='<small>Вспомни английское слово</small><h2>'+esc(c.translation)+'</h2><input class="wide" id="recall" aria-label="Ответ по-английски" placeholder="Ответ по-английски" spellcheck="false" autocorrect="off" autocomplete="off" autocapitalize="off">'+btn('Проверить','verifyRecall(false)','wide cta')+btn('Не помню','verifyRecall(true)','wide plain')
+ }else{
+  body=(check?'<b role="status">'+(response.ok?'Верно!':response.entry?'Твой ответ · '+esc(response.entry):'Правильный ответ')+'</b>':'<small>Знакомство</small>')+front+(shown?'<h2>'+esc(c.translation)+'</h2>':'')+more
+  if(check)actions=btn('Дальше',"dailyAnswer('check')",'wide cta')
+  else if(shown)actions=btn('Добавить в изучаемые',"dailyAnswer('add')",'wide cta')+btn('Отложить до завтра',"dailyAnswer('pass')",'wide plain')
+  else actions=btn('Не знаю · показать перевод','reveal()','wide cta')+btn('Сомневаюсь','reveal()')+btn('Уже знаю',"dailyAnswer('know')",'wide selected')
+ }
+ return head+'<section class="study center">'+body+flagButtons(c)+'</section><div class="studyActions">'+actions+undo()+'</div>'
+}
+function verifyRecall(skip){
+ const input=main.querySelector('#recall')
+ if(!input)return
+ const entry=skip?'':input.value.trim()
+ if(!skip&&!entry){input.focus();return}
+ response={id:s.plan.next,entry,ok:entry.toLowerCase().replaceAll('’',"'")===cards[s.plan.next-1].word.toLowerCase()}
+ shown=true;render()
+}
+function dailyAnswer(kind){
+ if(busy||failed||currentMode()!=='daily'||!s.plan.next)return
+ const id=s.plan.next,c=cards[id-1],now=new Date()
+ if(kind==='check'&&(!response||response.id!==id))return
+ const data={kind,id,grade:kind==='know'?'easy':kind==='check'&&response.ok?'good':'again',seconds:elapsed()}
+ gradeCard(s,data,now)
+ if(!s.guest)s.undo=true
+ Object.assign(s,updateToday(s,byRank,now))
+ feedback=c.word+' · '+(s.plan.hold.includes(id)?'на завтра':kind==='add'?'добавлено':kind==='know'?'знакомо':response?.ok?'верно':'повторим')
+ response=null;shown=false;started=0
+ enqueue('daily',data);render();scrollTo(0,0)
+}
+Object.assign(window,{markWord,selectWords,dailyAnswer,verifyRecall,pickBand(b){phraseLevel=b;modeIndex=0;shown=false;started=0;render()}})
+
 function currentCard(k){
- if(k==='learn'&&s.next)return cards[s.next-1]
+
  if(k==='demo')return cards[preview]
  if(Object.hasOwn(topics,k))return null
- const ids=k==='learn'?byRank.map(c=>c.id):drill
+ const ids=drill
  return ids.length?cards[ids[modeIndex%ids.length]-1]:null
 }
 function emptyPractice(k){
@@ -108,18 +217,18 @@ function scoreButtons(real){
  return '<div class="row answers">'+['Забыл','Помню','Легко'].map((t,i)=>btn('<small>'+hints[i]+'</small>'+t,'rate('+i+')',i===2?'selected':'')).join('')+'</div>'
 }
 function topicCard(k){
- const list=topics[k][1],row=list[modeIndex%list.length],verb=k==='verbs'
+ const list=topicList(k),row=list[modeIndex%list.length],verb=k==='verbs'
  const [prompt,answer]=row
  if(!started)started=Date.now()
- const en=row.at(-2),ru=row.at(-1)
- return sessionHeader(k)+'<section class="study center"><small>'+(verb?'Вспомни вторую и третью формы':'Вспомни перевод')+' · '+(modeIndex%list.length+1)+' / '+list.length+'</small><h1 class="word">'+esc(prompt)+'</h1>'+btn(icon('sound'),'topicAudio(false)','plain green','aria-label="Произнести"')+(shown?'<h2>'+esc(answer)+'</h2>'+(verb?esc(row[2]):'')+'<div class="usage"><p>'+esc(en)+'<br><small>'+esc(ru)+'</small></p>'+btn(icon('sound')+' Пример','topicAudio(true)','plain green')+'</div>':btn('Показать ответ','reveal()','wide cta'))+'</section><div class="studyActions">'+(shown?scoreButtons(false):'')+'</div>'
+ const en=row[verb?3:2],ru=row[verb?4:3]
+ return sessionHeader(k)+(k==='phrases'?bandChoice():'')+'<section class="study center"><small>'+(verb?'Вспомни вторую и третью формы':'Вспомни перевод')+' · '+(modeIndex%list.length+1)+' / '+list.length+'</small><h1 class="word">'+esc(prompt)+'</h1>'+btn(icon('sound'),'topicAudio(false)','plain green','aria-label="Произнести"')+(shown?'<h2>'+esc(answer)+'</h2>'+(verb?esc(row[2]):'')+'<div class="usage"><p>'+esc(en)+'<br><small>'+esc(ru)+'</small></p>'+(row[5]?'<details><summary>Пример Tatoeba</summary><small>'+esc(row[5])+' · CC BY 2.0 FR</small></details>':'')+btn(icon('sound')+' Пример','topicAudio(true)','plain green')+'</div>':btn('Показать ответ','reveal()','wide cta'))+'</section><div class="studyActions">'+(shown?scoreButtons(false):'')+'</div>'
 }
 function currentMode(){return location.hash.slice(1)}
 function rate(i){
  if(!shown||failed||busy)return
  const k=currentMode()
- if(k==='learn'&&s.next){grade(i);return}
- const topic=Object.hasOwn(topics,k),item=topic?topics[k][1][modeIndex%topics[k][1].length]:currentCard(k)
+
+ const topic=Object.hasOwn(topics,k),item=topic?topicList(k)[modeIndex%topicList(k).length]:currentCard(k)
  if(!item)return
  const data={grade:['again','good','easy'][i],seconds:elapsed()}
  const at=new Date()
@@ -129,13 +238,14 @@ function rate(i){
   const pos=modeIndex%drill.length
   drill.splice(pos,1);drill.splice(Math.min(drill.length,pos+3),0,item.id)
  }else modeIndex++
+ if(k==='learn')sessionStorage.freeOffset=modeIndex%drill.length
  feedback=(topic?item[0]:item.word)+' · '+['ещё потренируем','помню','легко'][i]
  shown=false;started=0;render();scrollTo(0,0)
 }
 function topicAudio(example){
- const row=topics[currentMode()][1][modeIndex%topics[currentMode()][1].length]
+ const list=topicList(currentMode()),row=list[modeIndex%list.length]
  if(!window.speechSynthesis)return
- const u=new SpeechSynthesisUtterance(example?row.at(-2):row[0]);u.lang='en-GB';speechSynthesis.cancel();speechSynthesis.speak(u)
+ const u=new SpeechSynthesisUtterance(example?row[currentMode()==='verbs'?3:2]:row[0]);u.lang='en-GB';speechSynthesis.cancel();speechSynthesis.speak(u)
 }
 function elapsed(){const seconds=activeSeconds+(started?(Date.now()-started)/1000:0);activeSeconds=0;return seconds}
 Object.assign(window,{changeMode,rate,topicAudio})
@@ -158,7 +268,7 @@ function loadMaterial(id){
 }
 function loadVisibleMaterial(k){
  const slot=document.getElementById('detail')
- const id=Number(slot?.dataset.card)||((k==='home'||!s)&&s?.next)
+ const id=Number(slot?.dataset.card)||(k==='home'&&s?.plan.next)
  if(!id)return
  if(cards[id-1]?.ipa)return
  loadMaterial(id).then(()=>{
@@ -202,9 +312,9 @@ Object.assign(window,{renderCard:()=>render(),playExample(id){
  speech.lang='en-GB';speechSynthesis.cancel();speechSynthesis.speak(speech)
 }})
 function card(k){
- if(mini&&training(k))return miniScreen()
+ 
  if(Object.hasOwn(topics,k))return topicCard(k)
- const real=k==='learn'&&!!s.next,c=currentCard(k)
+ const real=false,c=currentCard(k)
  if(!c)return emptyPractice(k)
  const rev=k==='reverse'||k==='spell',gap=k==='gap'
  const prompt=gap?gapText(c):rev?c.translation:c.word
@@ -217,13 +327,13 @@ function card(k){
  '<section class="center study"><span class="label selected">'+(real?(s.mem[c.id]?'Повторение':'Новое слово'):'Практика')+'</span>'+
  '<div class="word" id="question" style="overflow-wrap:anywhere;font-size:'+(gap||prompt.length>12?22:38)+'px">'+esc(prompt)+'</div>'+play+answer+
  '<div id="detail" data-card="'+c.id+'">'+detail(c,k)+'</div>'+field+(shown?'':btn(rev||gap?'Проверить':'Показать перевод','reveal()','wide cta'))+
- '</section><div class="studyActions">'+footer+(real?undo():'')+'</div>'
+ flagButtons(c)+'</section><div class="studyActions">'+footer+(real?undo():'')+'</div>'
 }
 let period=7,filterStage='',queryText='',limit=60,hits=[]
-const states={known:'Знаю',learning:'Учу',hard:'Ошибки',new:'Новые'}
+const states={known:'Выученные',learning:'Изучаемые',star:'Избранные',difficult:'Сложные',today:'За сегодня',likely:'Вероятно знакомые',familiar:'Уже знаю',hard:'Нужен повтор',new:'Не проверено'}
 function counts(group){
- const n={known:0,learning:0,hard:0,new:0}
- for(const c of group)n[stage(s.mem[c.id])]++
+ const n={known:0,learning:0,hard:0,new:0,likely:0,familiar:0}
+ for(const c of group)n[wordStatus(c)]++
  return n
 }
 function stats(){
@@ -234,44 +344,46 @@ function stats(){
  const totals='<section><div class="row">'+[1,7,30].map((p,i)=>btn(['Сегодня','7 дней','30 дней'][i],'setPeriod('+p+')',p===period?'selected':'plain')).join('')+'</div><h1>'+duration(sum('seconds'))+'</h1><p>Новых слов · '+sum('learned')+'<br>Повторов · '+sum('repeats')+'<br>Дополнительных ответов · '+sum('practice')+'</p><small>'+(sum('repeats')?'Вспомнил при повторении '+sum('correct')+' из '+sum('repeats'):'Для точности нужны ответы на повторениях')+'</small></section>'
  const rows=Array.from({length:10},(_,i)=>{
  const a=i*1000,m=counts(byRank.slice(a,a+1000))
- return btn('<span class="freqLabel"><b>'+fmt(a+1)+'–'+fmt(a+1000)+'</b><small>Начато '+(1000-m.new)+' / 1 000</small></span><span class="freqBar">'+[m.known,m.learning,m.hard].map(x=>'<i style="width:'+x/10+'%"></i>').join('')+'</span><small>Знаю '+m.known+' · Учу '+m.learning+' · Ошибки '+m.hard+'</small>','openGroup('+i+')','range')
+ return btn('<span class="freqLabel"><b>'+fmt(a+1)+'–'+fmt(a+1000)+'</b><small>Начато '+(1000-m.new-m.likely)+' / 1 000</small></span><span class="freqBar">'+[m.known+m.familiar,m.learning,m.hard,m.likely].map(x=>'<i style="width:'+x/10+'%"></i>').join('')+'</span><small>Выучено '+m.known+' · Знакомо '+m.familiar+' · Учу '+(m.learning+m.hard)+'<br>Вероятно знакомо '+m.likely+' · Без проверки '+m.new+'</small>'
+,'openGroup('+i+')','range')
  }).join('')
- return '<h1>Статистика</h1>'+guestNote()+totals+levelPanel()+streak()+assessmentLink()+'<section><h2>Начато '+fmt(10000-n.new)+' из 10 000</h2><p>Первые 1 000 слов встречаются чаще всего. Нажми на диапазон, чтобы посмотреть слова и потренироваться.</p><small>«Знаю» — интервал от 21 дня. «Ошибки» — нужно вспомнить снова. Остальные начатые слова — «Учу». Оценка из теста считается отдельно.</small>'+btn('Поиск по всем словам','openGroup(-1)','wide selected')+rows+'</section>'
+ return '<h1>Статистика</h1>'+language()+myWords()+totals+levelPanel()+streak()+'<section><h2>Частотные группы</h2><p>Выучено '+n.known+' · Вероятно знакомо '+fmt(n.likely)+'</p><small>Вероятно знакомые слова определены по результатам теста. Проверяем их выборочно. Выученные — слова с интервалом от 21 дня.</small>'+rows+'</section>'
 }
 function wordList(q=''){
  queryText=q
  const query=q.trim().toLowerCase()
  const group=layer<0?byRank:byRank.slice(layer*1000,layer*1000+1000)
- hits=group.filter(c=>(!filterStage||stage(s.mem[c.id])===filterStage)&&(!query||c.word.includes(query)||c.translation.toLowerCase().includes(query)))
+ const today=new Set(s.plan.ids)
+ const match=c=>!filterStage||(filterStage==='star'?s.flags?.[c.id]?.star:filterStage==='difficult'?s.flags?.[c.id]?.hard||wordStatus(c)==='hard':filterStage==='today'?today.has(c.id):filterStage==='learning'?['learning','hard'].includes(wordStatus(c)):wordStatus(c)===filterStage)
+ hits=group.filter(c=>match(c)&&(!query||c.word.includes(query)||c.translation.toLowerCase().includes(query)))
  if(query)hits.sort((a,b)=>Number(b.word===query)-Number(a.word===query))
- return (hits.length?btn('Тренировать · '+fmt(hits.length),'startGroup()','wide cta'):'<p>Ничего не найдено</p>')+hits.slice(0,limit).map(c=>btn('<b>'+esc(c.word)+'</b> · '+esc(c.translation)+'<br><small>'+states[stage(s.mem[c.id])]+'</small>','practice('+(c.id-1)+')','range')).join('')+(limit<hits.length?btn('Показать ещё','moreWords()'):'')
+ return (hits.length?btn('Тренировать · '+fmt(hits.length),'startGroup()','wide cta'):'<p>Ничего не найдено</p>')+hits.slice(0,limit).map(c=>btn('<b>'+esc(c.word)+'</b> · '+esc(c.translation)+'<br><small>'+states[wordStatus(c)]+'</small>','practice('+(c.id-1)+')','range')).join('')+(limit<hits.length?btn('Показать ещё','moreWords()'):'')
 }
 function words(){
- return go('← Статистика','stats','plain green')+'<h1>'+(layer<0?'Все слова':fmt(layer*1000+1)+'–'+fmt(layer*1000+1000))+'</h1><input class="wide" aria-label="Поиск" placeholder="Слово или перевод" value="'+esc(queryText)+'" oninput="searchWords(this.value)"><select class="wide" aria-label="Статус" onchange="pickStage(this.value)"><option value="">Все статусы</option>'+Object.entries(states).map(([v,t])=>'<option value="'+v+'" '+(v===filterStage?'selected':'')+'>'+t+'</option>').join('')+'</select><div id="hits">'+wordList(queryText)+'</div>'
+ return go('← Статистика','stats','plain green')+'<h1>'+(layer<0?'Мои слова':fmt(layer*1000+1)+'–'+fmt(layer*1000+1000))+'</h1><input class="wide" aria-label="Поиск" placeholder="Слово или перевод" value="'+esc(queryText)+'" oninput="searchWords(this.value)"><select class="wide" aria-label="Статус" onchange="pickStage(this.value)"><option value="">Все статусы</option>'+Object.entries(states).map(([v,t])=>'<option value="'+v+'" '+(v===filterStage?'selected':'')+'>'+t+'</option>').join('')+'</select><div id="hits">'+wordList(queryText)+'</div>'
 }
 Object.assign(window,{openGroup(i){layer=i;limit=60;queryText=filterStage='';location.hash='words'},setPeriod(n){period=n;render()},pickStage(v){filterStage=v;limit=60;window.searchWords(queryText)},moreWords(){limit+=60;window.searchWords(queryText)},startGroup(){openDrill(hits.map(c=>c.id),'Моя подборка')}})
 
 function settings(){
- if(s.guest)return '<h1>Настройки</h1>'+installHelp()+guestNote()+appearance()+'<section><label>Имя<input id="nickname" maxlength="30" value="'+esc(s.name)+'"></label><label>Цель на день<input type="number" id="goal" min="0" max="100" required value="'+s.goal+'"></label>'+btn('Сохранить','prefs()','wide cta')+'</section>'
- return '<h1>Настройки</h1>'+installHelp()+appearance()+(s?'<section><label>Имя<input id="nickname" class="wide" maxlength="30" value="'+esc(s.name)+'"></label><hr><label class="row">Новых слов в день <input id="goal" type="number" min="0" max="100" required value="'+s.goal+'"></label>'+btn('Сохранить','prefs()','wide cta')+'</section><section><h2>Быстрый доступ</h2><p>После входа через ChatGPT профиль можно защитить ключом устройства. Через 15 минут потребуется разблокировка. Сохрани ключ в связке ключей для доступа с других устройств.</p><small>При потере всех ключей доступ к профилю будет утрачен.</small>'+btn(s.keys?'Добавить ключ':'Настроить ключ доступа','auth(true)','wide selected')+(s.keys?btn('Заблокировать','lock()'):'')+'<a href="/signout-with-chatgpt?return_to=%2F" target="_top" style="display:block;margin-top:16px;color:var(--g)">Выйти из ChatGPT на сайте</a></section>':sign)+'<section><h2>Проверка уведомлений</h2><p>На iPhone добавь сайт на экран «Домой» и открой с иконки. Проверка покажет одно локальное уведомление. Ежедневная доставка пока не подключена.</p>'+btn('Проверить на устройстве','testNotice()')+'</section>'
+ if(s.guest)return '<h2>Настройки</h2>'+installHelp()+appearance()+'<section><label>Имя<input id="nickname" maxlength="30" value="'+esc(s.name)+'"></label><label>Добавлять в день · до 10<input type="number" id="goal" min="0" max="10" required value="'+Math.min(10,s.goal)+'"></label>'+btn('Сохранить','prefs()','wide cta')+'</section>'
+ return '<h2>Настройки</h2>'+installHelp()+appearance()+(s?'<section><label>Имя<input id="nickname" class="wide" maxlength="30" value="'+esc(s.name)+'"></label><hr><label class="row">Добавлять в день · до 10 <input id="goal" type="number" min="0" max="10" required value="'+Math.min(10,s.goal)+'"></label>'+btn('Сохранить','prefs()','wide cta')+'</section><section><h2>Быстрый доступ</h2><p>После входа через ChatGPT профиль можно защитить ключом устройства. Через 15 минут потребуется разблокировка. Сохрани ключ в связке ключей для доступа с других устройств.</p><small>При потере всех ключей доступ к профилю будет утрачен.</small>'+btn(s.keys?'Добавить ключ':'Настроить ключ доступа','auth(true)','wide selected')+(s.keys?btn('Заблокировать','lock()'):'')+'<a href="/signout-with-chatgpt?return_to=%2F" target="_top" style="display:block;margin-top:16px;color:var(--g)">Выйти из ChatGPT на сайте</a></section>':sign)+'<section><h2>Проверка уведомлений</h2><p>На iPhone добавь сайт на экран «Домой» и открой с иконки. Проверка покажет одно локальное уведомление. Ежедневная доставка пока не подключена.</p>'+btn('Проверить на устройстве','testNotice()')+'</section>'
 }
 function render(){
  const k=location.hash.slice(1)||'home'
  if(s&&cards.length&&lastRoute!==k){
   if(training(k)&&!training(lastRoute))beginSession()
-  if(k!==lastRoute){mini=null;offer=false}
+
   lastRoute=k;activeSeconds=started=0;shown=false
   Object.assign(s,status(s,byRank,new Date()))
-  if(training(k))initMode(k)
+  if(training(k))initMode(k);if(k==='daily'){feedback='';response=null}
  }
- main.innerHTML='<header><a class="brand" href="#home" aria-label="Словарик — на главную"><span class="logo">'+icon('book')+'</span><strong>Словарик</strong></a><aside>'+btn(icon(document.body.classList.contains('dark')?'sun':'moon'),'theme()','plain','aria-label="Тема"')+btn(icon('gear'),"location.hash='settings'",'plain','aria-label="Настройки"')+'</aside></header><div role="status">'+esc(notice)+'</div>'+(['home','test','retest'].includes(k)&&s?banner():'')+'<div class="'+(k==='home'?'':'focus')+'">'+(locked?'<h1>Словарик закрыт</h1>'+btn('Разблокировать','auth(false)','wide cta')+'<p><a class="green" href="/signout-with-chatgpt?return_to=%2F">Сменить аккаунт</a></p>':!cards.length||!s?btn('Повторить','location.reload()'):['test','retest'].includes(k)?assessment():k==='summary'?results():k==='result'?report():k==='words'?words():k==='stats'?stats():k==='settings'?settings():(training(k)||k==='demo')?card(k):home())+'</div>'
+ main.innerHTML='<header><a class="brand" href="#home" aria-label="Словарик — на главную"><span class="logo">'+icon('book')+'</span><strong>Словарик</strong></a><aside>'+btn(icon(document.body.classList.contains('dark')?'sun':'moon'),'theme()','plain','aria-label="Тема"')+btn(icon('person'),"location.hash='settings'",'plain','aria-label="Личный кабинет"')+'</aside></header><div role="status">'+esc(notice)+'</div>'+(['home','test','retest'].includes(k)&&s?banner():'')+'<div class="'+(k==='home'?'':'focus')+'">'+(locked?'<h1>Словарик закрыт</h1>'+btn('Разблокировать','auth(false)','wide cta')+'<p><a class="green" href="/signout-with-chatgpt?return_to=%2F">Сменить аккаунт</a></p>':!cards.length||!s?btn('Повторить','location.reload()'):['test','retest'].includes(k)?assessment():k==='summary'?results():k==='result'?report():k==='words'?words():k==='stats'?stats():k==='settings'?profile():k==='daily'?dailyCard():(training(k)||k==='demo')?card(k):home())+'</div>'
  loadVisibleMaterial(k)
- main.insertAdjacentHTML('beforeend','<footer><a class="muted" href="/credits" target="_blank">Источники и лицензии</a> · <a class="muted" href="https://github.com/efimsaenko/slovarik" rel="noopener" target="_blank">GitHub проекта</a></footer>')
+ if(k==='settings'&&s&&!locked)main.insertAdjacentHTML('beforeend','<footer><a class="muted" href="/credits" target="_blank">Источники и лицензии</a> · <a class="muted" href="https://github.com/efimsaenko/slovarik" rel="noopener" target="_blank">GitHub проекта</a></footer>')
  paint(accent);if(k==='result')main.querySelector('h1')?.classList.add('finish')
- nav.innerHTML=['home','learn','stats'].map((x,i)=>go(icon(['home','book','chart'][i])+['Сегодня','Тренировка','Статистика'][i],x,(k===x||i===1&&training(k)||i===2&&['words','demo'].includes(k))?'selected':'')).join('')
+ nav.innerHTML=['home','learn','stats'].map((x,i)=>go(icon(['home','book','chart'][i])+['Сегодня','Тренировка','Статистика'][i],x,(k===x||i===0&&k==='daily'||i===1&&training(k)||i===2&&['words','demo'].includes(k))?'selected':'')).join('')
 }
 function reveal(){
- offer=false
  const entry=document.querySelector('#entry')?.value
  shown=true;render()
  if(entry!=null)document.querySelector('#comparison').textContent=entry.trim().toLowerCase()===currentCard(currentMode()).word?'Верно!':'Твой ответ · '+entry
@@ -336,23 +448,17 @@ function save(action,data={}){
  if(!s||busy||failed)return
  if(action==='undo'){
   successMessage=feedback=''
-  if(s.guest){const now=new Date();if(undoAnswer(s,now)){rewindSession();Object.assign(s,updateToday(s,byRank,now));persistGuest();shown=false;started=0;render()}return}
+  if(s.guest){const now=new Date();if(undoAnswer(s,now)){Object.assign(s,updateToday(s,byRank,now));persistGuest();shown=false;started=0;render()}return}
   if(pending.length){
    const current=location.hash
    syncStatus.textContent='Сохраняю перед отменой…'
    const wait=()=>{if(failed||!s||location.hash!==current)return;if(pending.length)setTimeout(wait,80);else if(s.undo)save('undo')}
    setTimeout(wait,80);return
   }
-  return run(async()=>{s=await call('undo',{version:s.version});rewindSession();shown=false;started=0})
+  return run(async()=>{s=await call('undo',{version:s.version});shown=false;started=0})
  }
  const now=new Date()
- if(action==='grade'){
-  if(s.next!==data.id)return
-  track(cards[data.id-1],data,!s.mem[data.id],true);const wasComplete=s.complete;gradeCard(s,data,now)
-  if(!s.guest)s.undo=true
-  feedback=cards[data.id-1].word+' · '+(data.grade==='again'?'повторим через ':'следующий повтор через ')+time(s.mem[data.id].due)
-  successMessage=!wasComplete&&status(s,byRank,now).complete?'Цель выполнена ✓ Можно продолжать':''
- }else if(action==='settings'){
+ if(action==='settings'){
   Object.assign(s,data)
   localStorage.accent=accent
  }else return
@@ -362,7 +468,6 @@ function save(action,data={}){
  scrollTo(0,0);if(action==='settings')location.hash='home'
  render()
 }
-function grade(i){if(shown&&s?.next)save('grade',{id:s.next,grade:['again','good','easy'][i],seconds:elapsed()})}
 function prefs(){const g=document.querySelector('#goal');if(g.reportValidity())save('settings',{accent,name:document.querySelector('#nickname').value,goal:g.valueAsNumber})}
 function auth(register){run(async()=>{
  const optionsJSON=await call('challenge',{register})
@@ -375,7 +480,7 @@ function testNotice(){run(async()=>{
  await (await navigator.serviceWorker.ready).showNotification('Словарик',{body:'Проверка уведомлений на устройстве'})
  notice='Отправлено локальное уведомление'
 })}
-Object.assign(window,{auth,testNotice,prefs,reveal,grade,save,lock:()=>run(async()=>{finished=null;await call('lock',{});s=null;locked=true}),reloadState:()=>run(refresh),
+Object.assign(window,{auth,testNotice,prefs,reveal,save,lock:()=>run(async()=>{finished=null;await call('lock',{});s=null;locked=true}),reloadState:()=>run(refresh),
  theme(){localStorage.theme=document.body.classList.toggle('dark')?'dark':'light';paint(accent);document.querySelector('header button').innerHTML=icon(localStorage.theme==='dark'?'sun':'moon')},
  speak(id){if(!window.speechSynthesis)return;const u=new SpeechSynthesisUtterance(cards[id-1].word);u.lang='en-GB';speechSynthesis.speak(u)},
  filter(q){document.querySelectorAll('.list').forEach(b=>b.hidden=!b.textContent.toLowerCase().includes(q.toLowerCase()));document.querySelectorAll('.list').forEach(b=>b.style.display=b.hidden?'none':'flex')},
@@ -383,8 +488,8 @@ Object.assign(window,{auth,testNotice,prefs,reveal,grade,save,lock:()=>run(async
  practice(i){preview=i;location.hash='demo'}})
 window.onhashchange=()=>{selfCheck=false;shown=false;started=0;render();scrollTo(0,0)}
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&started)activeSeconds+=(Date.now()-started)/1000;started=0;if(!document.hidden&&!busy&&!pending.length)run(refresh)})
-document.addEventListener('keydown',e=>{if(mini||e.repeat||!s||!training(currentMode()))return;if(e.key==='Enter'&&e.target.id==='entry'){reveal();return}if(e.target.matches('input,button,select'))return
- if(e.key===' '){e.preventDefault();reveal()}else if(['1','2','3'].includes(e.key))rate(+e.key-1);else if(e.key.toLowerCase()==='z'&&currentMode()==='learn'&&s.undo)save('undo')})
+document.addEventListener('keydown',e=>{if(e.target.id==='recall'&&e.key==='Enter'){verifyRecall(false);return}if(e.repeat||!s||!training(currentMode()))return;if(e.key==='Enter'&&e.target.id==='entry'){reveal();return}if(e.target.matches('input,button,select'))return
+ if(e.key===' '){e.preventDefault();reveal()}else if(['1','2','3'].includes(e.key))rate(+e.key-1);})
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').then(()=>swReady=true).catch(()=>swReady=false)
 run(async()=>{
  const [data,profile]=await Promise.all([call('cards?v=3'),call('state').then(value=>({value}),error=>({error}))])
@@ -392,14 +497,14 @@ run(async()=>{
  if(profile.error===401){s=guestProfile();if(s.accent)paint(s.accent);return}
  if(profile.error)throw profile.error
  s=profile.value;if(s.accent)paint(s.accent)
- if(!location.hash&&!s.quiz&&!Object.keys(s.mem).length)location.hash='test'})
+ })
 import {week} from './week.js'
 const flame='<svg viewBox="0 0 32 36" aria-hidden="true"><path fill="currentColor" d="M14 1c8 2 12 10 10 16 2-1 3-3 4-5 7 15-3 23-12 23C4 35-2 23 5 13c0 3 2 5 3 6C7 11 17 10 14 1Z"/><path fill="white" opacity=".58" d="M16 33c-6 0-9-6-5-11l2 3c0-5 4-6 4-10 8 9 7 18-1 18Z"/></svg>'
 function streak(){
  const {count,done,dates}=week(s.days,s.today)
  const title=done?(count===1?'Первый день серии!':'Серия продолжается!'):count?'Сохрани серию':'Начни серию'
- const left=Math.max(0,s.goal-s.learned)
- const text=done?'Возвращайся завтра, чтобы продолжить.':left||s.remaining?'До цели · новых слов '+left+', повторов '+s.remaining:'Добавь слова в план на сегодня.'
+ const left=Math.max(0,s.plan.goal-s.plan.added)
+ const text=done?'Возвращайся завтра, чтобы продолжить.':left||s.plan.waiting.length?'До цели · новых слов '+left+', повторов '+s.plan.waiting.length:'Добавь слова в план на сегодня.'
  const items=dates.map((dt,i)=>{
   const ok=s.days[dt]?.complete
   return '<div class="weekday '+(dt===s.today?'current ':'')+(ok?'hit':dt<s.today?'past':'')+'" aria-label="'+dt+' '+(ok?'выполнено':dt===s.today?'сегодня':'без отметки')+'"><span>'+(ok?flame:dt===s.today?'•':'')+'</span>'+['Пн','Вт','Ср','Чт','Пт','Сб','Вс'][i]+'</div>'
@@ -439,7 +544,8 @@ async function record(q){
  if(s){
   s.quiz=q
   if(q.answers.length===63){
-   s.result=score(cards,getSteps(q),q.answers)
+   s.result={...score(cards,getSteps(q),q.answers),at:new Date()}
+   s.history=[...(s.history||[]),{level:s.result.level,size:s.result.size,at:s.result.at}].slice(-20)
    Object.assign(s,status(s,byRank,new Date()))
   }
   enqueue('assessment',q)
@@ -463,7 +569,7 @@ Object.assign(window,{
 function report(){
  const r=resultState()
  if(!r)return intro()
- return '<small>Ориентировочная оценка лексики</small><h1>'+r.level+' · около '+r.size.toLocaleString('ru')+' слов</h1><p>Из 10 000 слов в подборке. Погрешность короткого теста может быть большой.</p>'+(s?go(s.next?'Начать занятие':'К плану на сегодня',s.next?'learn':'home','wide cta'):go('Попробовать карточки','demo','wide cta'))+'<section><h2>Проверка перевода</h2>'+r.marks.map((n,i)=>'<div class="row"><b>'+['A1','A2','B1','B2','C1','C2'][i]+'</b><small>'+n+' из 5</small></div>'+bar(20*n)).join('')+'</section><section><h2>По частотности</h2>'+r.layers.map((n,i)=>'<div class="row"><span>'+(i*1000+1)+' – '+(i+1)*1000+'</span><b>'+n+' из 3</b></div>').join('')+'<hr><small>Ложных узнаваний · '+r.falseHits+' из 3</small></section><details><summary>Как получился результат</summary>Уровень определяется по группам, где правильно выбрано минимум 4 перевода из 5, начиная с A1 и до первой непройденной группы. Оценка размера словаря основана на 30 самооценках с поправкой на долю ложных узнаваний. Это экспериментальная шкала, без сертификации CEFR.</details><section><h2>Слова для практики · '+r.miss.length+'</h2>'+r.miss.slice(0,12).map(id=>'<p>'+esc(cards[id-1].word)+' — '+esc(cards[id-1].translation)+'</p>').join('')+'</section>'+go('Пройти заново','retest')
+ return '<small>Ориентировочная оценка лексики</small><h1>'+r.level+' · около '+r.size.toLocaleString('ru')+' слов</h1><p>Из 10 000 слов в подборке. Погрешность короткого теста может быть большой.</p>'+(s?go(!s.plan.done?'Начать занятие':'К плану на сегодня',s.plan.done?'home':'daily','wide cta'):go('Попробовать карточки','demo','wide cta'))+'<section><h2>Проверка перевода</h2>'+r.marks.map((n,i)=>'<div class="row"><b>'+['A1','A2','B1','B2','C1','C2'][i]+'</b><small>'+n+' из 5</small></div>'+bar(20*n)).join('')+'</section><section><h2>По частотности</h2>'+r.layers.map((n,i)=>'<div class="row"><span>'+(i*1000+1)+' – '+(i+1)*1000+'</span><b>'+n+' из 3</b></div>').join('')+'<hr><small>Ложных узнаваний · '+r.falseHits+' из 3</small></section><details><summary>Как получился результат</summary>Уровень определяется по группам, где правильно выбрано минимум 4 перевода из 5, начиная с A1 и до первой непройденной группы. Оценка размера словаря основана на 30 самооценках с поправкой на долю ложных узнаваний. Это экспериментальная шкала, без сертификации CEFR.</details><section><h2>Слова для практики · '+r.miss.length+'</h2>'+r.miss.slice(0,12).map(id=>'<p>'+esc(cards[id-1].word)+' — '+esc(cards[id-1].translation)+'</p>').join('')+'</section>'+go('Пройти заново','retest')
 }
 
 let byRank=[]
@@ -506,39 +612,20 @@ function banner(){
 }
 window.hideInstall=b=>{localStorage.installClosed='1';b.parentElement.remove()}
 
-import {mastery,experience,summary,round} from './game.js'
-let sessionCards=0,entries=[],mini=null,offer=false,startingKnown=0,finished=null
+import {mastery,experience,summary} from './game.js'
+let sessionCards=0,entries=[],startingKnown=0,finished=null
 function beginSession(){
- sessionCards=0;entries=[];mini=null;offer=false;startingKnown=mastery(s.mem).known
+ sessionCards=0;entries=[];startingKnown=mastery(s.mem).known
 }
 function track(item,data,fresh=false,mainCard=false,game=false){
  entries.push({word:item.word,translation:item.translation,ok:data.grade!=='again',seconds:Math.min(60,Math.max(0,data.seconds)),fresh,mainCard,game})
- if(!game)offer=++sessionCards%10===0&&round(entries).length===3
-}
-function rewindSession(){
- const i=entries.findLastIndex(x=>x.mainCard)
- if(i>=0){entries.splice(i,1);sessionCards--}
- offer=false;mini=null
+ if(!game)sessionCards++
 }
 function levelPanel(){
  const m=mastery(s.mem)
- return '<section class="levelPanel"><div class="row"><h2>Уровень '+m.level+'</h2><b class="green">'+fmt(experience(s.days))+' XP</b></div><div class="row"><b>Знаю '+fmt(m.known)+' из '+fmt(m.target)+'</b><small>Учу '+fmt(Object.keys(s.mem).length-m.known)+'</small></div>'+bar(m.percent)+'<small>'+(m.known===10000?'Вся колода освоена':'Ещё '+fmt(m.target-m.known)+' до уровня '+(m.level+1))+'</small><details><summary>Как растёт уровень</summary>Каждые 50 слов с интервалом повторения от 21 дня дают уровень. Если интервал сократится, уровень может снизиться. Это прогресс в колоде. Уровень языка оценивает тест.<p>Новое слово даёт 2 XP, повтор или дополнительный ответ — 1 XP.</p></details></section>'
+ return '<section class="levelPanel"><div class="row"><h2>Ранг '+m.level+'</h2><b class="green">'+fmt(experience(s.days))+' XP</b></div><div class="row"><b>Знаю '+fmt(m.known)+' из '+fmt(m.target)+'</b><small>Учу '+fmt(Object.values(s.mem).filter(x=>!x.familiar&&stage(x)!=='known').length)+'</small></div>'+bar(m.percent)+'<small>'+(m.known===10000?'Вся колода освоена':'Ещё '+fmt(m.target-m.known)+' до ранга '+(m.level+1))+'</small><details><summary>Как растёт ранг</summary>Каждые 50 слов с интервалом повторения от 21 дня повышают ранг. Если интервал сократится, ранг может снизиться. Это прогресс в колоде. Уровень языка оценивает тест.<p>Новое слово даёт 2 XP, повтор или дополнительный ответ — 1 XP.</p></details></section>'
 }
-function offerGame(){
- return '<section class="breakBox"><b>10 карточек пройдено</b><small>Три вопроса по последним словам</small><div class="row">'+btn('Сыграть','playRound()','cta')+btn('Пропустить','skipRound()','plain green')+'</div></section>'
-}
-function miniScreen(){
- if(!started&&mini.choice===null)started=Date.now()
- const {questions,index,choice}=mini
- const q=questions[index]
- const label=x=>esc(q.reverse?x.word:x.translation)
- const picked=choice!==null
- const right=picked&&q.options[choice]===q.answer
- return '<div class="row"><b>Блиц · '+(index+1)+' из 3</b>'+btn('К карточкам','skipRound()','plain green')+'</div>'+bar((index+Number(picked))/3*100)+'<section class="center"><small>Выбери перевод</small><h1>'+esc(q.reverse?q.answer.translation:q.answer.word)+'</h1>'+q.options.map((x,i)=>btn((picked&&x===q.answer?'✓ ':picked&&i===choice?'✕ ':'')+label(x),'pickRound('+index+','+i+')','wide '+(picked&&x===q.answer?'selected':''),picked?'disabled':'')).join('')+'<p role="status">'+(picked?(right?'Верно!':'Правильный ответ — '+label(q.answer))+' · '+mini.points+' из '+(index+1):'')+'</p>'+(picked?btn(index===2?'Продолжить тренировку':'Дальше','nextRound()','wide cta'):'')+'</section>'+btn('Завершить занятие','finishSession()','wide plain')
-}
-function skipRound(){
- mini=null;offer=false;shown=false;started=activeSeconds=0;render();scrollTo(0,0)
-}
+
 function finishSession(){
  if(!entries.length){location.hash='home';return}
  finished={...summary(entries),delta:mastery(s.mem).known-startingKnown,mode:currentMode()}
@@ -549,26 +636,9 @@ function results(){
  const r=finished,badges=[]
  if(r.count>=10)badges.push(r.count>=50?'Марафон · 50 карточек':r.count>=20?'Два десятка карточек':'Десятка карточек')
  if(r.count>=10&&r.accuracy===100)badges.push('Вспомнил все карточки')
- if(r.games>=3&&r.quiz===100)badges.push('Блиц без ошибок')
+ 
  if(r.delta>0)badges.push('Закреплено слов · '+r.delta)
  const cell=(n,label)=>'<div><strong>'+n+'</strong><small>'+label+'</small></div>'
- return '<section class="hero"><small>Итоги занятия</small><h1>+'+r.xp+' XP</h1><div class="resultsGrid">'+cell(duration(r.seconds),'Время ответов')+cell(r.count,'Карточек')+cell(r.fresh,'Новых слов')+cell(r.accuracy+'%','Вспомнил')+'</div><small>По твоим оценкам «Помню» и «Легко».</small>'+(r.games?'<p>Точность в блице · '+r.quiz+'% ('+r.correct+' из '+r.games+')</p>':'')+badges.map(b=>'<p class="green">★ '+b+'</p>').join('')+'</section>'+go('Ещё одно занятие',r.mode,'wide cta')+go('На главную','home','wide plain')+levelPanel()
+ return '<section class="hero"><small>Итоги занятия</small><h1>+'+r.xp+' XP</h1><div class="resultsGrid">'+cell(duration(r.seconds),'Время ответов')+cell(r.count,'Карточек')+cell(entries.filter(x=>x.ok).length,'Вспомнил сам')+cell(r.accuracy+'%','Самооценка')+'</div><small>По твоим оценкам «Помню» и «Легко».</small>'+badges.map(b=>'<p class="green">★ '+b+'</p>').join('')+'</section>'+go('Ещё одно занятие',r.mode,'wide cta')+go('На главную','home','wide plain')+levelPanel()
 }
-Object.assign(window,{finishSession,skipRound,playRound(){
- if(!offer)return
- const questions=round(entries)
- if(!questions.length)return
- mini={questions,index:0,choice:null,points:0};offer=false;started=activeSeconds=0;shown=false;render();scrollTo(0,0)
-},pickRound(index,i){
- if(!mini||index!==mini.index||mini.choice!==null||busy||failed)return
- const q=mini.questions[index],correct=q.options[i]===q.answer
- mini.choice=i;mini.points+=Number(correct)
- const data={grade:correct?'good':'again',seconds:elapsed()},at=new Date()
- track(q.answer,data,false,false,true)
- extra(s,data,at);Object.assign(s,updateToday(s,byRank,at));enqueue('practice',data)
- started=0;render()
-},nextRound(){
- if(!mini||mini.choice===null)return
- if(mini.index===2)return skipRound()
- mini.index++;mini.choice=null;started=activeSeconds=0;render()
-}})
+Object.assign(window,{finishSession})

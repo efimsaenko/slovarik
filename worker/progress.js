@@ -1,3 +1,4 @@
+import {dailyPlan,reviewDay} from './daily.js'
 import {review,day} from './study.js'
 const grades=['again','good','easy']
 export function stage(memory){
@@ -25,26 +26,32 @@ export function status(p,ordered,now){
  const next=dueNow?firstId:fresh??null
  const answers=p.events.filter(e=>+new Date(e.at)>=end-86400000&&+new Date(e.at)<end)
  const learned=answers.filter(e=>e.first).length
- const repeats=answers.length-learned
+ const repeats=answers.filter(e=>!e.first&&(!e.kind||e.kind==='check')).length
+ const plan=dailyPlan(p,ordered,now)
  const last=p.days[today]
  const completedEarlier=last?.complete&&last.goal===p.goal
- const complete=!!(completedEarlier||(answers.length&&learned>=p.goal&&!remaining))
+ const complete=!!(completedEarlier||(answers.length&&(answers.some(e=>e.kind)?plan.done:learned>=p.goal&&!remaining)))
  const intervals=next?grades.map(g=>review(seen[next],g,now).due):[]
- return {learned,repeats,remaining,dueNow,next,intervals,complete,today,waitUntil:firstId?seen[firstId].due:null}
+ return {plan,learned,repeats,remaining,dueNow,next,intervals,complete,today,waitUntil:firstId?seen[firstId].due:null}
 }
 export function updateToday(p,ordered,now){
  const state=status(p,ordered,now)
  const answers=p.events.filter(e=>day(new Date(e.at))===state.today)
  const old=p.days[state.today]||{}
- p.days[state.today]={...old,goal:p.goal,learned:state.learned,repeats:state.repeats,complete:state.complete,seconds:answers.reduce((v,e)=>v+e.seconds,old.practiceSeconds||0),correct:answers.filter(e=>!e.first&&e.grade!=='again').length}
+ p.days[state.today]={...old,retained:state.plan.retained,checked:state.plan.checked,retainedYesterday:state.plan.retainedYesterday,checkedYesterday:state.plan.checkedYesterday,goal:p.goal,learned:state.learned,repeats:state.repeats,complete:state.complete,seconds:answers.reduce((v,e)=>v+e.seconds,old.practiceSeconds||0),correct:answers.filter(e=>!e.first&&(!e.kind||e.kind==='check')&&e.grade!=='again').length}
  return state
 }
 export function gradeCard(p,input,now){
  const id=input.id,old=p.mem[id]||null,today=day(now)
  p.events=p.events.filter(e=>day(new Date(e.at))===today)
  p.undo={id,old,wasComplete:p.days[today]?.complete||false}
- p.mem[id]={...review(old,input.grade,now),lastGrade:input.grade}
- p.events.push({id,at:now,first:!old,grade:input.grade,seconds:Math.max(0,Math.min(60,Math.round((+input.seconds||0)*1000)/1000))})
+ const kind=input.kind
+ const memory={...review(old,input.grade,now),lastGrade:input.grade,since:old?.since||today,familiar:false}
+ if(kind==='know'){memory.familiar=true;memory.due=new Date(+reviewDay(today)+29*86400000)}
+ if(kind==='pass')memory.due=reviewDay(today)
+ if(kind==='check'&&(memory.since===today||input.grade==='again'&&p.events.filter(e=>e.id===id).length>=2))memory.due=reviewDay(today)
+ if(kind!=='pass'||old)p.mem[id]=memory
+ p.events.push({id,at:now,kind,first:!old&&kind!=='know'&&kind!=='pass',grade:input.grade,seconds:Math.max(0,Math.min(60,Math.round((+input.seconds||0)*1000)/1000))})
 }
 export function undoAnswer(p,now){
  const key=day(now)
@@ -61,7 +68,7 @@ export function extra(p,input,now){
  daily.practiceCorrect=(daily.practiceCorrect||0)+Number(input.grade!=='again')
  daily.practiceSeconds=(daily.practiceSeconds||0)+Math.max(0,Math.min(60,Math.round((+input.seconds||0)*1000)/1000))
 }
-const fields=['due','stability','difficulty','scheduled_days','reps','lapses','learning_steps','state','last_review','lastGrade']
+const fields=['due','stability','difficulty','scheduled_days','reps','lapses','learning_steps','state','last_review','lastGrade','since','familiar']
 export function serialize(p){
  const mem={}
  for(const [id,m] of Object.entries(p.mem))mem[id]=fields.map(f=>m[f])

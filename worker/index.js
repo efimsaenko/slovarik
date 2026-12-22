@@ -108,12 +108,25 @@ async function api(req,url,db){
     p.result={...score(deck,steps,input.answers),at:now,method:1}
     p.history=[...(p.history||[]),{...p.quiz,...p.result}].slice(-20)
    }
+  }else if(path==='flag'&&Number.isInteger(input.id)&&deck[input.id-1]&&['star','hard'].includes(input.flag)&&typeof input.on==='boolean'){
+   p.flags??={}
+   const flags=p.flags[input.id]??={}
+   if(input.on)flags[input.flag]=true
+   else delete flags[input.flag]
+   if(!Object.keys(flags).length)delete p.flags[input.id]
+  }else if(path==='daily'&&Number.isInteger(input.id)&&deck[input.id-1]){
+   const plan=status(p,ordered,now).plan
+   if(input.id!==plan.next)return fail(409)
+   const ready=p.mem[input.id]
+   if(ready?input.kind!=='check'||!['good','again'].includes(input.grade):!['add','know','pass'].includes(input.kind))return fail()
+   if(!ready)input.grade=input.kind==='know'?'easy':'again'
+   gradeCard(p,input,now)
   }else if(path==='grade'&&Number.isInteger(input.id)&&deck[input.id-1]&&['again','good','easy'].includes(input.grade)){
    const memory=p.mem[input.id]
    if(memory && new Date(memory.due)>now)return fail(409)
    // A card can become due while the learner is already answering another.
    if(!memory && input.id!==status(p,ordered,now).next && !status(p,ordered,now).dueNow)return fail(409)
-   gradeCard(p,input,now)
+   gradeCard(p,{...input,kind:undefined},now)
   }else if(path==='practice'&&['again','good','easy'].includes(input.grade)){
    extra(p,input,now)
   }else if(path==='undo'){
@@ -127,9 +140,9 @@ async function api(req,url,db){
   const saved=row.body?await sql('UPDATE profiles SET body=?,version=version+1 WHERE uid=? AND version=?',body,uid,version).run():
     await sql('INSERT OR IGNORE INTO profiles VALUES(?,1,?)',uid,body).run()
   if(!saved.meta.changes)return fail(409)
-  if(input.compact&&path!=='undo')return json({version:version+1,today,next:latest?.next,memory:path==='grade'?p.mem[input.id]:undefined})
+  if(input.compact&&path!=='undo')return json({version:version+1,today,next:latest?.next,memory:path==='grade'||path==='daily'?p.mem[input.id]:undefined})
  }
- return json({...(latest??status(p,ordered,now)),events:p.events,quiz:p.quiz,result:p.result,accent:p.accent,name:p.name,goal:p.goal,days:p.days,today,version:version+(path==='state'?0:1),mem:p.mem,keys:row.keyCount,undo:!!p.undo&&day(new Date(p.events.at(-1).at))===today})
+ return json({...(latest??status(p,ordered,now)),flags:p.flags,history:(p.history||[]).map(({level,size,at})=>({level,size,at})),events:p.events,quiz:p.quiz,result:p.result,accent:p.accent,name:p.name,goal:p.goal,days:p.days,today,version:version+(path==='state'?0:1),mem:p.mem,keys:row.keyCount,undo:!!p.undo&&day(new Date(p.events.at(-1).at))===today})
 }
 export default {async fetch(req,env){
  const url=new URL(req.url)
@@ -141,7 +154,7 @@ export default {async fetch(req,env){
  if(url.pathname.startsWith('/api/'))return await api(req,url,env.DB)
  const file=(data,type)=>new Response(data,{headers:{'Content-Type':type,'X-Content-Type-Options':'nosniff','Cache-Control':'no-cache','Referrer-Policy':'no-referrer'}})
  if(url.pathname==='/manifest.webmanifest')return json({name:'Словарик',short_name:'Словарик',start_url:'/',display:'standalone',theme_color:'#008a12',background_color:'#ffffff',icons:[{src:'/icon.png',sizes:'512x512',type:'image/png'}]})
- if(url.pathname==='/icon.png')return file(logo,'image/png')
+ if(url.pathname==='/icon.png'||url.pathname==='/favicon.ico')return file(logo,'image/png')
  if(url.pathname==='/sw.js')return file(sw,'application/javascript; charset=utf-8')
  if(url.pathname==='/app.js')return file(client,'application/javascript; charset=utf-8')
  if(url.pathname==='/')return file(base+'<script src="/app.js"></script></html>','text/html; charset=utf-8')
